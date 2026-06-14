@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium IPTV - Netflix UI</title>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #e50914;
+            --bg-color: #141414;
+            --card-bg: #1f1f1f;
+            --text-color: #ffffff;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        /* Netflix Header */
+        header {
+            padding: 20px 50px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.7) 0%, transparent 100%);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo { color: var(--primary-color); font-size: 30px; font-weight: bold; text-transform: uppercase; }
+
+        /* Login/Setup Section */
+        #setup-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 80vh;
+        }
+
+        .input-group {
+            background: #333;
+            padding: 20px;
+            border-radius: 10px;
+            width: 400px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        input {
+            padding: 12px;
+            border-radius: 5px;
+            border: none;
+            background: #444;
+            color: white;
+        }
+
+        button {
+            padding: 12px;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        /* Netflix Grid UI */
+        .content-area { padding: 20px 50px; display: none; }
+        
+        .search-container { margin-bottom: 20px; }
+        #searchBar { width: 100%; max-width: 400px; }
+
+        .category-title { font-size: 20px; margin-bottom: 15px; font-weight: bold; }
+
+        .channel-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 20px;
+        }
+
+        .channel-card {
+            background: var(--card-bg);
+            border-radius: 8px;
+            overflow: hidden;
+            transition: transform 0.3s;
+            cursor: pointer;
+            border: 3px solid transparent;
+        }
+
+        /* PS4 Controller Focus Style */
+        .channel-card:focus, .channel-card.focused {
+            transform: scale(1.1);
+            border-color: white;
+            outline: none;
+        }
+
+        .channel-card img {
+            width: 100%;
+            aspect-ratio: 16/9;
+            object-fit: cover;
+        }
+
+        .channel-info { padding: 10px; font-size: 14px; text-align: center; }
+
+        /* Video Player Overlay */
+        #player-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: black;
+            z-index: 1000;
+        }
+
+        video { width: 100%; height: 100%; }
+
+        .back-btn {
+            position: absolute; top: 20px; left: 20px;
+            z-index: 1001; padding: 10px 20px;
+            background: rgba(0,0,0,0.5); color: white; border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo">PlayStream</div>
+    <div id="user-info"></div>
+</header>
+
+<!-- Setup Screen -->
+<div id="setup-screen">
+    <h1>Unlimited Movies & TV</h1>
+    <div class="input-group">
+        <input type="text" id="m3uUrl" placeholder="Enter M3U Link (e.g. http://...)">
+        <button onclick="saveAndLoad()">Watch Now</button>
+        <p style="text-align:center">OR</p>
+        <input type="file" id="m3uFile" accept=".m3u">
+        <button onclick="handleFileUpload()">Upload M3U File</button>
+    </div>
+</div>
+
+<!-- Main App UI -->
+<div class="content-area" id="app-ui">
+    <div class="search-container">
+        <input type="text" id="searchBar" placeholder="Search Channels..." onkeyup="filterChannels()">
+    </div>
+    
+    <div class="category-title">Live TV Channels</div>
+    <div class="channel-grid" id="channelList">
+        <!-- Channels load here -->
+    </div>
+</div>
+
+<!-- Video Player -->
+<div id="player-overlay">
+    <button class="back-btn" onclick="closePlayer()">< i class="fa-solid fa-arrow-left"></i> Back</button>
+    <video id="video" controls autoplay></video>
+</div>
+
+<script>
+    let channels = [];
+    let currentIndex = 0;
+    // 100% CORS Fix using Proxy
+    const CORS_PROXY = "https://api.allorigins.win/raw?url=";
+
+    window.onload = () => {
+        const savedLink = localStorage.getItem('iptv_link');
+        if (savedLink) {
+            document.getElementById('m3uUrl').value = savedLink;
+            loadM3U(savedLink);
+        }
+    }
+
+    async function saveAndLoad() {
+        const url = document.getElementById('m3uUrl').value;
+        if (!url) return alert("URL input is empty");
+        localStorage.setItem('iptv_link', url);
+        loadM3U(url);
+    }
+
+    async function loadM3U(url) {
+        try {
+            // Prepend Proxy to fix CORS
+            const response = await fetch(CORS_PROXY + encodeURIComponent(url));
+            const data = await response.text();
+            parseM3U(data);
+        } catch (e) {
+            alert("Failed to load M3U. Check the link or your internet.");
+        }
+    }
+
+    function handleFileUpload() {
+        const file = document.getElementById('m3uFile').files[0];
+        const reader = new FileReader();
+        reader.onload = (e) => parseM3U(e.target.result);
+        reader.readAsText(file);
+    }
+
+    function parseM3U(data) {
+        const lines = data.split('\n');
+        channels = [];
+        let current = {};
+
+        lines.forEach(line => {
+            line = line.trim();
+            if (line.startsWith('#EXTINF:')) {
+                const name = line.split(',')[1];
+                const logo = line.match(/tvg-logo="(.*?)"/);
+                current.name = name;
+                current.logo = logo ? logo[1] : 'https://via.placeholder.com/180x100/333/fff?text=TV';
+            } else if (line.startsWith('http')) {
+                current.url = line;
+                channels.push(current);
+                current = {};
+            }
+        });
+
+        displayChannels(channels);
+        document.getElementById('setup-screen').style.display = 'none';
+        document.getElementById('app-ui').style.display = 'block';
+    }
+
+    function displayChannels(list) {
+        const container = document.getElementById('channelList');
+        container.innerHTML = list.map((ch, index) => `
+            <div class="channel-card" tabindex="${index}" onclick="playChannel('${ch.url}')">
+                <img src="${ch.logo}" onerror="this.src='https://via.placeholder.com/180x100/333/fff?text=No+Logo'">
+                <div class="channel-info">${ch.name}</div>
+            </div>
+        `).join('');
+        setupNavigation();
+    }
+
+    function filterChannels() {
+        const q = document.getElementById('searchBar').value.toLowerCase();
+        const filtered = channels.filter(c => c.name.toLowerCase().includes(q));
+        displayChannels(filtered);
+    }
+
+    // --- PS4 Controller / Keyboard Navigation ---
+    function setupNavigation() {
+        const cards = document.querySelectorAll('.channel-card');
+        if (cards.length > 0) cards[0].focus();
+
+        document.onkeydown = (e) => {
+            const active = document.activeElement;
+            if (e.key === "ArrowRight") active.nextElementSibling?.focus();
+            if (e.key === "ArrowLeft") active.previousElementSibling?.focus();
+            if (e.key === "Enter") active.click();
+            if (e.key === "Escape") closePlayer();
+        };
+    }
+
+    // --- Player Logic ---
+    const video = document.getElementById('video');
+    const hls = new Hls();
+
+    function playChannel(url) {
+        document.getElementById('player-overlay').style.display = 'block';
+        if (Hls.isSupported()) {
+            hls.loadSource(url);
+            hls.attachMedia(video);
+        } else {
+            video.src = url;
+        }
+    }
+
+    function closePlayer() {
+        hls.detachMedia();
+        document.getElementById('player-overlay').style.display = 'none';
+        video.pause();
+    }
+</script>
+</body>
+</html>
