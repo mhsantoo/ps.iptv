@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>PS4 IPTV Hub V2</title>
+
+<style>
+body {
+  margin:0;
+  font-family: Arial;
+  background:#0a0a0a;
+  color:white;
+  display:flex;
+  height:100vh;
+}
+
+#sidebar {
+  width:30%;
+  background:#181818;
+  overflow-y:auto;
+  padding:10px;
+}
+
+#search {
+  width:100%;
+  padding:10px;
+  margin-bottom:10px;
+  border:none;
+  outline:none;
+  background:#2b2b2b;
+  color:white;
+  border-radius:5px;
+}
+
+.channel {
+  display:flex;
+  align-items:center;
+  padding:10px;
+  margin-bottom:6px;
+  background:#252525;
+  cursor:pointer;
+  border-radius:6px;
+}
+
+.channel:hover {
+  background:#3a3a3a;
+}
+
+.channel img {
+  width:35px;
+  height:35px;
+  margin-right:10px;
+  border-radius:5px;
+  object-fit:cover;
+}
+
+#player {
+  width:70%;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+}
+
+video {
+  width:95%;
+  max-height:80vh;
+  background:black;
+  border-radius:10px;
+}
+</style>
+</head>
+
+<body>
+
+<div id="sidebar">
+  <input type="text" id="search" placeholder="Search channel..." onkeyup="filterChannels()">
+  <div id="list"></div>
+</div>
+
+<div id="player">
+  <h3 id="title">Select Channel</h3>
+  <video id="video" controls autoplay></video>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+
+<script>
+// 🎯 Channel data (logo + stream)
+const channels = [
+  {
+    name:"BTV",
+    url:"https://example.com/btv.m3u8",
+    logo:"https://upload.wikimedia.org/wikipedia/en/2/2f/Bangladesh_Television_logo.png"
+  },
+  {
+    name:"Channel i",
+    url:"https://example.com/channeli.m3u8",
+    logo:"https://upload.wikimedia.org/wikipedia/en/3/3e/Channel_i_logo.png"
+  },
+  {
+    name:"NTV",
+    url:"https://example.com/ntv.m3u8",
+    logo:"https://upload.wikimedia.org/wikipedia/en/5/5f/NTV_%28Bangladesh%29_logo.png"
+  },
+  {
+    name:"Somoy TV",
+    url:"https://example.com/somoy.m3u8",
+    logo:"https://upload.wikimedia.org/wikipedia/en/8/8b/Somoy_TV_logo.png"
+  }
+];
+
+function load() {
+  let list = document.getElementById("list");
+  list.innerHTML = "";
+
+  channels.forEach(c => {
+    let div = document.createElement("div");
+    div.className = "channel";
+
+    div.innerHTML = `
+      <img src="${c.logo}">
+      <span>${c.name}</span>
+    `;
+
+    div.onclick = () => play(c.url, c.name);
+    list.appendChild(div);
+  });
+}
+
+function play(url, name) {
+  document.getElementById("title").innerText = name;
+  let video = document.getElementById("video");
+
+  if (window.hls) window.hls.destroy();
+
+  if (Hls.isSupported()) {
+    window.hls = new Hls();
+    window.hls.loadSource(url);
+    window.hls.attachMedia(video);
+  } else {
+    video.src = url;
+  }
+}
+
+function filterChannels() {
+  let input = document.getElementById("search").value.toLowerCase();
+  let items = document.getElementsByClassName("channel");
+
+  for (let i = 0; i < items.length; i++) {
+    let text = items[i].innerText.toLowerCase();
+    items[i].style.display = text.includes(input) ? "flex" : "none";
+  }
+}
+
+load();
+</script>
+
+</body>
+</html>
