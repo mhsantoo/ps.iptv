@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>IPTV PS4 Pro</title>
+
+<style>
+body {
+  margin:0;
+  font-family: Arial;
+  background:#0b0b0b;
+  color:white;
+  display:flex;
+  height:100vh;
+}
+
+/* Sidebar */
+#sidebar {
+  width:30%;
+  background:#151515;
+  overflow-y:auto;
+  padding:10px;
+}
+
+#search {
+  width:100%;
+  padding:10px;
+  border:none;
+  outline:none;
+  background:#2a2a2a;
+  color:white;
+  border-radius:5px;
+  margin-bottom:10px;
+}
+
+.channel {
+  padding:12px;
+  margin-bottom:6px;
+  background:#222;
+  border-radius:6px;
+  cursor:pointer;
+  display:flex;
+  justify-content:space-between;
+}
+
+.channel:hover {
+  background:#444;
+}
+
+.channel.active {
+  background:#0066ff;
+}
+
+/* Player */
+#player {
+  width:70%;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+}
+
+video {
+  width:95%;
+  max-height:80vh;
+  background:black;
+  border-radius:10px;
+}
+
+/* favorite star */
+.star {
+  cursor:pointer;
+  color:gold;
+}
+</style>
+</head>
+
+<body>
+
+<div id="sidebar">
+  <input id="search" placeholder="Search..." onkeyup="filter()">
+  <div id="list"></div>
+</div>
+
+<div id="player">
+  <h3 id="title">Select Channel</h3>
+  <video id="video" controls autoplay></video>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+
+<script>
+
+// 📥 M3U style channel list
+let channels = [
+  {name:"BTV", url:"https://example.com/btv.m3u8", fav:false},
+  {name:"Channel i", url:"https://example.com/channeli.m3u8", fav:false},
+  {name:"NTV", url:"https://example.com/ntv.m3u8", fav:false},
+  {name:"Somoy TV", url:"https://example.com/somoy.m3u8", fav:false}
+];
+
+function load() {
+  let list = document.getElementById("list");
+  list.innerHTML = "";
+
+  channels.forEach((c, i) => {
+    let div = document.createElement("div");
+    div.className = "channel";
+
+    div.innerHTML = `
+      <span>${c.name}</span>
+      <span class="star" onclick="toggleFav(event,${i})">
+        ${c.fav ? "★" : "☆"}
+      </span>
+    `;
+
+    div.onclick = () => play(i);
+    list.appendChild(div);
+  });
+}
+
+function play(i) {
+  let c = channels[i];
+
+  document.getElementById("title").innerText = c.name;
+
+  if (window.hls) window.hls.destroy();
+
+  let video = document.getElementById("video");
+
+  if (Hls.isSupported()) {
+    window.hls = new Hls();
+    window.hls.loadSource(c.url);
+    window.hls.attachMedia(video);
+  } else {
+    video.src = c.url;
+  }
+
+  highlight(i);
+}
+
+function highlight(i) {
+  let items = document.getElementsByClassName("channel");
+  for (let x = 0; x < items.length; x++) {
+    items[x].classList.remove("active");
+  }
+  items[i].classList.add("active");
+}
+
+function toggleFav(e, i) {
+  e.stopPropagation();
+  channels[i].fav = !channels[i].fav;
+  load();
+}
+
+function filter() {
+  let input = document.getElementById("search").value.toLowerCase();
+  let items = document.getElementsByClassName("channel");
+
+  for (let i = 0; i < items.length; i++) {
+    let txt = items[i].innerText.toLowerCase();
+    items[i].style.display = txt.includes(input) ? "flex" : "none";
+  }
+}
+
+load();
+
+</script>
+
+</body>
+</html>
